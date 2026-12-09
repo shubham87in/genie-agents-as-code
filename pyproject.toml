@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "genie-agents-as-code"
+version = "0.1.0"
+description = "Databricks Genie Agents as code: generated from dbt docs, deployed from CI, and benchmarked by execution accuracy."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Shubham" }]
+dependencies = ["pyyaml>=6"]
+
+[project.optional-dependencies]
+databricks = ["databricks-sdk>=0.70"]
+dbt = ["dbt-core>=1.10", "dbt-duckdb>=1.9", "dbt-databricks>=1.10"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "types-PyYAML"]
+
+[project.scripts]
+genie = "genie_as_code.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
