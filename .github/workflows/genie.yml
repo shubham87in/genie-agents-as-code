@@ -1,0 +1,41 @@
+# Plan on pull requests, deploy and benchmark on main. Runs only when the workspace secrets exist.
+name: genie
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+  DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+  DATABRICKS_HTTP_PATH: ${{ secrets.DATABRICKS_HTTP_PATH }}
+  DATABRICKS_WAREHOUSE_ID: ${{ secrets.DATABRICKS_WAREHOUSE_ID }}
+  GENIE_CATALOG: ${{ vars.GENIE_CATALOG || 'main' }}
+  GENIE_SCHEMA: ${{ vars.GENIE_SCHEMA || 'nimbus' }}
+
+jobs:
+  genie:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip without a workspace
+        id: gate
+        run: echo "enabled=${{ env.DATABRICKS_HOST != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.enabled == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: steps.gate.outputs.enabled == 'true'
+        run: pip install -e ".[databricks,dbt]"
+      - name: Build tables in Unity Catalog
+        if: steps.gate.outputs.enabled == 'true' && github.event_name != 'pull_request'
+        run: cd dbt_project && dbt seed --profiles-dir . --target databricks && dbt build --profiles-dir . --target databricks
+      - name: Plan
+        if: steps.gate.outputs.enabled == 'true'
+        run: genie plan
+      - name: Deploy and benchmark
+        if: steps.gate.outputs.enabled == 'true' && github.event_name != 'pull_request'
+        run: genie deploy && genie benchmark --min-accuracy 0.8
