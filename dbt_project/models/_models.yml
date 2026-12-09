@@ -1,0 +1,44 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: One row per Nimbus customer account. Join to fct_orders on customer_id.
+    meta:
+      genie: true
+    columns:
+      - name: customer_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: segment
+        description: "Sales segment: enterprise, mid_market or smb."
+      - name: region
+        description: "Billing region: NA, EMEA, APAC or LATAM."
+      - name: signup_date
+        description: Date the account was created.
+
+  - name: fct_orders
+    description: >
+      One row per order. Revenue means the sum of amount_usd for orders with status = 'completed';
+      refunded and cancelled orders are excluded from revenue.
+    meta:
+      genie: true
+    columns:
+      - name: order_id
+        description: Primary key.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Foreign key to dim_customers.
+        data_tests:
+          - relationships: {arguments: {to: ref('dim_customers'), field: customer_id}}
+      - name: order_date
+        description: Date the order was placed.
+      - name: product
+        description: "Product line: core, assistant or analytics."
+      - name: quantity
+        description: Seats or units purchased.
+      - name: amount_usd
+        description: Order value in USD.
+      - name: status
+        description: completed, refunded or cancelled.
+        data_tests:
+          - accepted_values: {arguments: {values: [completed, refunded, cancelled]}}

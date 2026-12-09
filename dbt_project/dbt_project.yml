@@ -1,0 +1,11 @@
+name: nimbus_genie
+version: "1.0.0"
+config-version: 2
+profile: nimbus_genie
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+
+models:
+  nimbus_genie:
+    +materialized: table

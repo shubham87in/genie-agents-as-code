@@ -1,0 +1,13 @@
+__pycache__/
+*.egg-info/
+.venv/
+.env
+data/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+target/
+dbt_packages/
+logs/
+*.duckdb
+build/
