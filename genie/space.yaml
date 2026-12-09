@@ -1,0 +1,59 @@
+# Human-authored Genie Agent config. Tables and their descriptions come from dbt (meta.genie: true),
+# so the docs analytics engineers already maintain become Genie's context.
+title: Nimbus Sales Analyst
+description: Ask about Nimbus orders, revenue and customers. Revenue counts completed orders only.
+
+instructions: |
+  Revenue always means SUM(amount_usd) over orders with status = 'completed'.
+  "Customers" means distinct customer_id. Weeks start on Monday.
+  When asked for a trend, group by month unless the user asks for another grain.
+  Never guess a definition that is not here; ask the user instead.
+
+sample_questions:
+  - What was revenue by region this year?
+  - Which product had the most completed orders last month?
+  - How many enterprise customers placed an order in Q3?
+
+# Trusted queries: Genie learns the house definitions from these.
+example_sqls:
+  - question: What is total revenue by region?
+    sql: |
+      SELECT c.region, SUM(o.amount_usd) AS revenue
+      FROM {schema}.fct_orders o JOIN {schema}.dim_customers c ON o.customer_id = c.customer_id
+      WHERE o.status = 'completed'
+      GROUP BY c.region
+  - question: What is monthly revenue?
+    sql: |
+      SELECT date_trunc('MONTH', order_date) AS month, SUM(amount_usd) AS revenue
+      FROM {schema}.fct_orders WHERE status = 'completed'
+      GROUP BY 1 ORDER BY 1
+  - question: How many orders were refunded by product?
+    sql: |
+      SELECT product, COUNT(*) AS refunded_orders
+      FROM {schema}.fct_orders WHERE status = 'refunded' GROUP BY product
+  - question: What is the average order value for completed orders?
+    sql: |
+      SELECT AVG(amount_usd) AS avg_order_value FROM {schema}.fct_orders WHERE status = 'completed'
+  - question: How many customers are in each segment?
+    sql: |
+      SELECT segment, COUNT(*) AS customers FROM {schema}.dim_customers GROUP BY segment
+
+# Benchmarks: held-out questions with golden SQL. Scored by `genie-benchmark` and also pushed into the
+# space so Genie's built-in evaluation can run them.
+benchmarks:
+  - question: What was completed revenue for the assistant product?
+    sql: SELECT SUM(amount_usd) FROM {schema}.fct_orders WHERE status = 'completed' AND product = 'assistant'
+  - question: How many completed orders came from enterprise customers?
+    sql: |
+      SELECT COUNT(*) FROM {schema}.fct_orders o JOIN {schema}.dim_customers c ON o.customer_id = c.customer_id
+      WHERE o.status = 'completed' AND c.segment = 'enterprise'
+  - question: Which region has the most customers?
+    sql: SELECT region FROM {schema}.dim_customers GROUP BY region ORDER BY COUNT(*) DESC LIMIT 1
+  - question: What is revenue by product?
+    sql: SELECT product, SUM(amount_usd) FROM {schema}.fct_orders WHERE status = 'completed' GROUP BY product
+  - question: How many orders were cancelled?
+    sql: SELECT COUNT(*) FROM {schema}.fct_orders WHERE status = 'cancelled'
+  - question: What was revenue from EMEA customers in October 2026?
+    sql: |
+      SELECT SUM(o.amount_usd) FROM {schema}.fct_orders o JOIN {schema}.dim_customers c ON o.customer_id = c.customer_id
+      WHERE o.status = 'completed' AND c.region = 'EMEA' AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01'
