@@ -2,14 +2,20 @@ import copy
 from pathlib import Path
 
 import pytest
-from fakes import FakeWorkspace, serialized
+from fakes import FakeClock, FakeWorkspace, serialized
 
 from genie_as_code.benchmark import normalize, report, score_all
 from genie_as_code.cli import main
+from genie_as_code.client import GenieClient
 from genie_as_code.deploy import apply, plan
 from genie_as_code.spec import load_config, serialized_space, validate
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def client(w):
+    clock = FakeClock()
+    return GenieClient(w, sleep=clock.sleep, clock=clock)
 
 
 @pytest.fixture
@@ -65,18 +71,18 @@ def test_deploy_creates_then_noops_then_updates(cfg):
 
 
 def test_benchmark_scores_by_execution_not_text(cfg):
-    b = cfg.benchmarks
+    b = [{**x, "paraphrases": []} for x in cfg.benchmarks[:3]]
     answers = {
         b[0]["question"]: ("SELECT sum(amount_usd) ...", [["1234.5"]]),  # same number, different SQL: pass
         b[1]["question"]: ("SELECT count(*) ...", [["999"]]),  # wrong number: fail
         b[2]["question"]: (None, None),  # no SQL: fail
     }
-    golden = {b[0]["sql"]: [["1234.50"]], b[1]["sql"]: [["412"]]}
-    scores = score_all(FakeWorkspace(answers, golden), "sp1", "wh", b[:3])
-    assert [s.passed for s in scores] == [True, False, False]
-    assert "without SQL" in scores[2].note
-    md = report(scores, cfg.title)
-    assert "Execution accuracy: **33%**" in md and "SELECT count(*)" in md
+    golden = {b[0]["sql"]: [["1234.50"]], b[1]["sql"]: [["412"]], b[2]["sql"]: [["EMEA"]]}
+    results = score_all(client(FakeWorkspace(answers, golden)), "sp1", "wh", b)
+    assert [r.asks[0].passed for r in results] == [True, False, False]
+    assert "without SQL" in results[2].asks[0].note
+    md = report(results, cfg.title)
+    assert "| Execution accuracy (all asks) | **33%** |" in md and "SELECT count(*)" in md
 
 
 def test_normalize_ignores_order_and_number_formatting():
