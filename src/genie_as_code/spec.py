@@ -33,7 +33,7 @@ class SpaceConfig:
     instructions: str
     sample_questions: list[str]
     example_sqls: list[dict[str, str]]
-    benchmarks: list[dict[str, str]]
+    benchmarks: list[dict[str, Any]]  # question, sql, paraphrases
     tables: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -70,7 +70,10 @@ def load_config(space_yaml: Path, dbt_project: Path, catalog: str, schema: str) 
         instructions=raw["instructions"],
         sample_questions=raw["sample_questions"],
         example_sqls=[{"question": e["question"], "sql": q(e["sql"])} for e in raw["example_sqls"]],
-        benchmarks=[{"question": b["question"], "sql": q(b["sql"])} for b in raw["benchmarks"]],
+        benchmarks=[
+            {"question": b["question"], "sql": q(b["sql"]), "paraphrases": list(b.get("paraphrases", []))}
+            for b in raw["benchmarks"]
+        ],
         tables=genie_tables(dbt_project, catalog, schema),
     )
 
@@ -137,6 +140,22 @@ def validate(space: dict[str, Any]) -> list[str]:
         problems.append("warning: fewer than 5 example SQL queries")
     if len(space["benchmarks"]["questions"]) < 5:
         problems.append("warning: fewer than 5 benchmark questions")
+    return problems
+
+
+def validate_benchmarks(benchmarks: list[dict[str, Any]]) -> list[str]:
+    """Paraphrase checks: robustness needs at least two rewordings, all distinct."""
+    problems = []
+    seen: set[str] = set()
+    for b in benchmarks:
+        texts = [b["question"], *b.get("paraphrases", [])]
+        if len(texts) < 3:
+            problems.append(f"warning: {b['question']!r} has fewer than 2 paraphrases")
+        for t in texts:
+            key = " ".join(t.lower().split())
+            if key in seen:
+                problems.append(f"error: duplicate benchmark wording {t!r}")
+            seen.add(key)
     return problems
 
 

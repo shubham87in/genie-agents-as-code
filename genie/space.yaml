@@ -38,22 +38,42 @@ example_sqls:
     sql: |
       SELECT segment, COUNT(*) AS customers FROM {schema}.dim_customers GROUP BY segment
 
-# Benchmarks: held-out questions with golden SQL. Scored by `genie-benchmark` and also pushed into the
-# space so Genie's built-in evaluation can run them.
+# Benchmarks: held-out questions with golden SQL. Scored by `genie benchmark` and also pushed into the
+# space so Genie's built-in evaluation can run them. Each question is also asked in its `paraphrases`
+# (only the canonical wording goes into the space): same meaning, different words, so the benchmark
+# measures consistency as well as accuracy.
 benchmarks:
   - question: What was completed revenue for the assistant product?
+    paraphrases:
+      - How much revenue did the assistant product bring in from completed orders?
+      - Total completed-order revenue for assistant?
     sql: SELECT SUM(amount_usd) FROM {schema}.fct_orders WHERE status = 'completed' AND product = 'assistant'
   - question: How many completed orders came from enterprise customers?
+    paraphrases:
+      - Count the completed orders placed by customers in the enterprise segment.
+      - Number of enterprise-segment orders with status completed?
     sql: |
       SELECT COUNT(*) FROM {schema}.fct_orders o JOIN {schema}.dim_customers c ON o.customer_id = c.customer_id
       WHERE o.status = 'completed' AND c.segment = 'enterprise'
   - question: Which region has the most customers?
+    paraphrases:
+      - What region do most of our customers come from?
+      - Which region has the highest customer count?
     sql: SELECT region FROM {schema}.dim_customers GROUP BY region ORDER BY COUNT(*) DESC LIMIT 1
   - question: What is revenue by product?
+    paraphrases:
+      - Break down revenue by product.
+      - How much revenue did each product make?
     sql: SELECT product, SUM(amount_usd) FROM {schema}.fct_orders WHERE status = 'completed' GROUP BY product
   - question: How many orders were cancelled?
+    paraphrases:
+      - What's the number of cancelled orders?
+      - Count orders with a cancelled status.
     sql: SELECT COUNT(*) FROM {schema}.fct_orders WHERE status = 'cancelled'
   - question: What was revenue from EMEA customers in October 2026?
+    paraphrases:
+      - How much did EMEA customers spend on completed orders in October 2026?
+      - October 2026 revenue for the EMEA region?
     sql: |
       SELECT SUM(o.amount_usd) FROM {schema}.fct_orders o JOIN {schema}.dim_customers c ON o.customer_id = c.customer_id
       WHERE o.status = 'completed' AND c.region = 'EMEA' AND o.order_date >= '2026-10-01' AND o.order_date < '2026-11-01'
