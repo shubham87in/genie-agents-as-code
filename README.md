@@ -1,5 +1,7 @@
 # Genie Agents as Code
 
+[![ci](https://github.com/shubham87in/genie-agents-as-code/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shubham87in/genie-agents-as-code/actions/workflows/ci.yml)
+
 **Manage Databricks Genie Agents the way you manage dbt models: generated from your dbt docs, reviewed in pull requests, deployed from CI, and blocked if benchmark accuracy drops.**
 
 Genie Agents (formerly Genie spaces) answer business questions in natural language over Unity Catalog tables. Most teams build them by clicking in the UI, which means instructions drift, nobody reviews changes, and there's no way to tell whether an edit made answers better or worse. This repo treats a Genie Agent as code:
